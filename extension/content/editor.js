@@ -18,7 +18,7 @@
   function findSendButton(site) {
     for (const sel of site.sendButtons) {
       const btn = document.querySelector(sel);
-      if (btn && !btn.disabled && btn.getAttribute("aria-disabled") !== "true") return btn;
+      if (btn && !btn.disabled && btn.getAttribute("aria-disabled") !== "true" && !btn.classList.contains("stop")) return btn;
     }
     return null;
   }

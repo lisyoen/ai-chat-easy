@@ -6,7 +6,7 @@ Source: saved "new chat" pages of each site (Chrome "Webpage, Complete"), 2026-1
 |------|-----------|--------|-------------|
 | claude.ai | `div[contenteditable][role=textbox][data-testid="chat-input"]` | Tiptap (ProseMirror) | `button[data-testid="chat-input-send"]` |
 | chatgpt.com | `#prompt-textarea` or `div.ProseMirror[contenteditable][role=textbox]` | ProseMirror | `#composer-submit-button`, `button[data-testid="send-button"]` (only rendered when text exists) |
-| gemini.google.com | `rich-textarea .ql-editor[contenteditable]` | Quill | `button.send-button` (only rendered when text exists) |
+| gemini.google.com | `rich-textarea .ql-editor[contenteditable]` | Quill | `gem-icon-button.send-button.submit` (was `button.send-button`; only rendered when text exists, `.stop` while answering) |
 
 ## How the tools talk to the editors
 

@@ -26,7 +26,9 @@
       hosts: ["gemini.google.com"],
       newChatUrl: "https://gemini.google.com/app",
       composer: 'rich-textarea .ql-editor[contenteditable="true"]',
-      sendButtons: ["button.send-button"],
+      // The send button is a <gem-icon-button> now (formerly <button>). Never match the ".stop" button,
+      // which shares the class and would cancel a running answer.
+      sendButtons: ["gem-icon-button.send-button.submit", "button.send-button.submit", "button.send-button:not(.stop)"],
     },
   ];
 
