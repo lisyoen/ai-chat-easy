@@ -3,8 +3,9 @@ importScripts("lib/version.js", "lib/settings.js");
 
 const REPO = "lisyoen/ai-chat-easy";
 const LATEST_URL = "https://raw.githubusercontent.com/" + REPO + "/main/publish/latest.json";
-// Not behind a CDN cache: redirects to the newest release. Used when the user asks for a check.
-const RELEASE_LATEST_URL = "https://github.com/" + REPO + "/releases/latest";
+// The releases feed is current right after a release (measured: latest.json and the
+// releases/latest redirect both lagged more than a minute). Used when the user asks for a check.
+const RELEASES_FEED_URL = "https://github.com/" + REPO + "/releases.atom";
 const NATIVE_HOST = "io.github.lisyoen.ai_chat_easy";
 const ALARM = "aice-update-check";
 const CHECK_MINUTES = 1; // update check interval
@@ -46,9 +47,10 @@ async function latestFromJson() {
   return String((await res.json()).version || "");
 }
 async function latestFromReleases() {
-  const res = await fetch(RELEASE_LATEST_URL, { method: "HEAD", cache: "no-store" });
-  const v = AICE.versionFromReleaseUrl(res.url);
-  if (!v) throw new Error("no release version in " + res.url);
+  const res = await fetch(RELEASES_FEED_URL, { cache: "no-store" });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  const v = AICE.versionFromReleaseFeed(await res.text());
+  if (!v) throw new Error("no release in the releases feed");
   return v;
 }
 

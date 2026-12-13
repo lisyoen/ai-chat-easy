@@ -122,8 +122,8 @@ await popup3.goto(`chrome-extension://${id}/popup/popup.html`);
 await popup3.waitForTimeout(1500);
 let row = await popup3.evaluate(() => [document.getElementById("updateText").textContent, document.getElementById("updateBtn").textContent]);
 check("up to date: button checks for updates, no footer duplicate", row[1] === "업데이트 확인" || row[1] === "Check for updates", JSON.stringify(row) + " footer#check=" + await popup3.locator("#check").count());
-await ctx.route("https://github.com/lisyoen/ai-chat-easy/releases/latest", (r) => r.fulfill({ status: 302, headers: { location: "https://github.com/lisyoen/ai-chat-easy/releases/tag/v9.9.10" } }));
-await ctx.route("https://github.com/lisyoen/ai-chat-easy/releases/tag/**", (r) => r.fulfill({ contentType: "text/html", body: "ok" }));
+await ctx.route("https://github.com/lisyoen/ai-chat-easy/releases.atom", (r) => r.fulfill({ contentType: "application/atom+xml",
+  body: '<feed><entry><link href="https://github.com/lisyoen/ai-chat-easy/releases/tag/v9.9.10"/></entry></feed>' }));
 await popup3.locator("#updateBtn").click();
 await popup3.waitForFunction(() => /9\.9\.10/.test(document.getElementById("updateText").textContent), null, { timeout: 8000 }).catch(() => {});
 row = await popup3.evaluate(() => [document.getElementById("updateText").textContent, document.getElementById("updateBtn").textContent]);
