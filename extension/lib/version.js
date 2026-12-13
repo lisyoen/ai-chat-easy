@@ -15,7 +15,12 @@
   function isNewer(latest, current) {
     return !!latest && compareVersions(latest, current) > 0;
   }
-  const api = { compareVersions, isNewer };
+  // Version from the address github.com/<repo>/releases/latest redirects to (".../releases/tag/v1.2.3").
+  function versionFromReleaseUrl(url) {
+    const m = String(url || "").match(/\/releases\/tag\/v(\d+\.\d+\.\d+)\/?$/);
+    return m ? m[1] : null;
+  }
+  const api = { compareVersions, isNewer, versionFromReleaseUrl };
   root.AICE = Object.assign(root.AICE || {}, api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

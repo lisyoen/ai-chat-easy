@@ -15,6 +15,7 @@
   ],
   "host_permissions": [
     "https://raw.githubusercontent.com/*",
+    "https://github.com/lisyoen/ai-chat-easy/*",
     "https://claude.ai/*",
     "https://chatgpt.com/*",
     "https://chat.openai.com/*",

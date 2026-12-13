@@ -3,6 +3,8 @@ importScripts("lib/version.js", "lib/settings.js");
 
 const REPO = "lisyoen/ai-chat-easy";
 const LATEST_URL = "https://raw.githubusercontent.com/" + REPO + "/main/publish/latest.json";
+// Not behind a CDN cache: redirects to the newest release. Used when the user asks for a check.
+const RELEASE_LATEST_URL = "https://github.com/" + REPO + "/releases/latest";
 const NATIVE_HOST = "io.github.lisyoen.ai_chat_easy";
 const ALARM = "aice-update-check";
 const CHECK_MINUTES = 1; // update check interval
@@ -36,12 +38,29 @@ async function refreshFromStorage() {
   return applyUpdateState(latestVersion);
 }
 
-async function checkForUpdate() {
+// latest.json on raw.githubusercontent.com is cached for up to 5 minutes (CDN, company proxies),
+// so it can still name the previous version right after a release.
+async function latestFromJson() {
+  const res = await fetch(LATEST_URL + "?t=" + Date.now(), { cache: "no-store" });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return String((await res.json()).version || "");
+}
+async function latestFromReleases() {
+  const res = await fetch(RELEASE_LATEST_URL, { method: "HEAD", cache: "no-store" });
+  const v = AICE.versionFromReleaseUrl(res.url);
+  if (!v) throw new Error("no release version in " + res.url);
+  return v;
+}
+
+// fresh: the user asked (popup opened, "Check for updates"). Then also ask GitHub Releases directly
+// and take the newer answer; the periodic background check stays on the cheap latest.json.
+async function checkForUpdate(fresh) {
   try {
-    const res = await fetch(LATEST_URL + "?t=" + Date.now(), { cache: "no-store" });
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const remote = await res.json();
-    return await applyUpdateState(remote.version, { checkedAt: Date.now(), checkError: null });
+    const answers = await Promise.allSettled(fresh ? [latestFromJson(), latestFromReleases()] : [latestFromJson()]);
+    const found = answers.filter((a) => a.status === "fulfilled" && a.value).map((a) => a.value);
+    if (!found.length) throw answers[0].reason || new Error("no version");
+    const latest = found.reduce((a, b) => (AICE.compareVersions(a, b) >= 0 ? a : b));
+    return await applyUpdateState(latest, { checkedAt: Date.now(), checkError: null });
   } catch (err) {
     console.warn("AI Chat Easy update check failed:", err);
     const r = await refreshFromStorage();
@@ -151,7 +170,7 @@ chrome.alarms.onAlarm.addListener((a) => { if (a.name === ALARM) checkForUpdate(
 chrome.action.onClicked.addListener(() => { runUpdate(); });
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  if (msg && msg.type === "checkUpdate") { checkForUpdate().then(sendResponse); return true; }
+  if (msg && msg.type === "checkUpdate") { checkForUpdate(!!msg.fresh).then(sendResponse); return true; }
   if (msg && msg.type === "runUpdate") { runUpdate().then(sendResponse); return true; }
   return false;
 });

@@ -56,13 +56,26 @@ async function render() {
   }
 }
 
-// One row always: state text on the left, "Update now" on the right (enabled only when newer).
+// One row always: state text on the left; the button is "Update now" when a newer version exists,
+// otherwise "Check for updates".
+let rowState = "latest";
 function setRow(text, state) {
+  rowState = state;
   const row = document.getElementById("update");
   row.classList.toggle("latest", state === "latest");
   row.classList.toggle("error", state === "error");
   document.getElementById("updateText").textContent = text;
-  document.getElementById("updateBtn").disabled = state !== "newer";
+  const btn = document.getElementById("updateBtn");
+  btn.textContent = t(state === "newer" ? "updateNow" : "checkUpdates");
+  btn.disabled = false;
+}
+
+async function check() {
+  const btn = document.getElementById("updateBtn");
+  btn.disabled = true;
+  btn.textContent = t("checking");
+  await chrome.runtime.sendMessage({ type: "checkUpdate", fresh: true });
+  await showUpdate();
 }
 
 async function showUpdate() {
@@ -79,25 +92,17 @@ async function showUpdate() {
 }
 
 document.getElementById("updateBtn").addEventListener("click", async (e) => {
+  if (rowState !== "newer") { await check(); return; }
   const btn = e.currentTarget;
   btn.disabled = true;
   btn.textContent = t("updating");
   // On success the extension reloads itself and this popup closes; otherwise show why.
   const r = await chrome.runtime.sendMessage({ type: "runUpdate" });
-  btn.textContent = t("updateNow");
   await showUpdate();
   if (r && !r.ok && !r.missing) setRow(t("updateFailed", [String(r.message || "").slice(-200)]), "error");
-});
-document.getElementById("check").addEventListener("click", async (e) => {
-  e.preventDefault();
-  const a = e.currentTarget;
-  a.textContent = t("checking");
-  await chrome.runtime.sendMessage({ type: "checkUpdate" });
-  a.textContent = t("checkUpdates");
-  await showUpdate();
 });
 document.getElementById("options").addEventListener("click", (e) => { e.preventDefault(); chrome.runtime.openOptionsPage(); });
 
 render();
 // Show the stored state at once, then refresh it from the server so the popup is never stale.
-showUpdate().then(() => chrome.runtime.sendMessage({ type: "checkUpdate" })).then(showUpdate);
+showUpdate().then(check);

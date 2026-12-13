@@ -52,6 +52,14 @@ test("update available only when published version is newer than the running one
   assert.equal(isNewer(null, "0.3.1"), false);
 });
 
+test("version from the releases/latest redirect", () => {
+  const { versionFromReleaseUrl } = require("../extension/lib/version.js");
+  assert.equal(versionFromReleaseUrl("https://github.com/lisyoen/ai-chat-easy/releases/tag/v0.6.2"), "0.6.2");
+  assert.equal(versionFromReleaseUrl("https://github.com/lisyoen/ai-chat-easy/releases/latest"), null);
+  assert.equal(versionFromReleaseUrl("https://github.com/lisyoen/ai-chat-easy/releases"), null);
+  assert.equal(versionFromReleaseUrl(undefined), null);
+});
+
 test("version compare", () => {
   assert.equal(compareVersions("0.2.0", "0.1.0"), 1);
   assert.equal(compareVersions("0.10.0", "0.9.9"), 1);

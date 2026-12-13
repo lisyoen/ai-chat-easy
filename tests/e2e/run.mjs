@@ -110,6 +110,25 @@ await page.keyboard.press("Enter");
 ev = await page.evaluate(() => window.events.slice());
 check("after disable/enable the tab follows settings again (healed)", ev.at(-1) === "enter-send", JSON.stringify(ev));
 
+// A CDN still serving the previous latest.json: the popup asks GitHub Releases directly.
+// The disable/enable above started a new service worker.
+sw = ctx.serviceWorkers().find((w) => w.url().includes(id)) || await ctx.waitForEvent("serviceworker");
+const running = await sw.evaluate(() => chrome.runtime.getManifest().version);
+await ctx.unroute("https://raw.githubusercontent.com/**");
+await ctx.route("https://raw.githubusercontent.com/**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ version: running }) }));
+await sw.evaluate(() => chrome.storage.local.set({ latestVersion: null }));
+const popup3 = await ctx.newPage();
+await popup3.goto(`chrome-extension://${id}/popup/popup.html`);
+await popup3.waitForTimeout(1500);
+let row = await popup3.evaluate(() => [document.getElementById("updateText").textContent, document.getElementById("updateBtn").textContent]);
+check("up to date: button checks for updates, no footer duplicate", row[1] === "업데이트 확인" || row[1] === "Check for updates", JSON.stringify(row) + " footer#check=" + await popup3.locator("#check").count());
+await ctx.route("https://github.com/lisyoen/ai-chat-easy/releases/latest", (r) => r.fulfill({ status: 302, headers: { location: "https://github.com/lisyoen/ai-chat-easy/releases/tag/v9.9.10" } }));
+await ctx.route("https://github.com/lisyoen/ai-chat-easy/releases/tag/**", (r) => r.fulfill({ contentType: "text/html", body: "ok" }));
+await popup3.locator("#updateBtn").click();
+await popup3.waitForFunction(() => /9\.9\.10/.test(document.getElementById("updateText").textContent), null, { timeout: 8000 }).catch(() => {});
+row = await popup3.evaluate(() => [document.getElementById("updateText").textContent, document.getElementById("updateBtn").textContent]);
+check("check finds a release the cached latest.json does not show yet", /9\.9\.10/.test(row[0]) && (row[1] === "지금 업데이트" || row[1] === "Update now"), JSON.stringify(row));
+
 await ctx.close();
 const failed = results.filter((r) => !r).length;
 console.log(`${results.length - failed}/${results.length} passed`);
