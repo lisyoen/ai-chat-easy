@@ -9,7 +9,11 @@ const TOOL_TEXT = {
 const SITE_NAMES = { claude: "Claude", chatgpt: "ChatGPT", gemini: "Gemini" };
 
 document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
-document.getElementById("version").textContent = "v" + chrome.runtime.getManifest().version;
+// The version opens its release page in a new tab.
+const versionLink = document.getElementById("version");
+versionLink.textContent = "v" + chrome.runtime.getManifest().version;
+versionLink.href = "https://github.com/lisyoen/ai-chat-easy/releases/tag/v" + chrome.runtime.getManifest().version;
+versionLink.title = t("releaseNotes");
 
 function toggle(checked, onChange) {
   const label = document.createElement("label");

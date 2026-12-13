@@ -4,6 +4,8 @@ body { margin: 0; width: 320px; font: 13px/1.4 system-ui, -apple-system, "Segoe 
 header { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
 .name { font-weight: 600; font-size: 14px; }
 .ver { color: var(--muted); font-size: 11px; }
+a.ver { display: block; width: fit-content; text-decoration: none; cursor: pointer; }
+a.ver:hover { color: var(--accent); text-decoration: underline; }
 .update { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 14px; background: #fdecef; color: #8a1428; }
 .update button { border: 0; background: var(--accent); color: #fff; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
 section { padding: 8px 14px; border-bottom: 1px solid var(--line); }

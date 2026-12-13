@@ -32,15 +32,32 @@ function Write-NativeMessage {
     $stdout.Flush()
 }
 
+# Git refuses to work in a folder owned by another account ("dubious ownership"), which is common
+# on company PCs. The user registered this helper for this very folder, so every git command here
+# trusts it for that one command; the user's own git settings stay untouched.
 function Invoke-Git {
     param([string]$RepoRoot, [string]$Arguments)
-    $result = & cmd /d /c "git -C `"$RepoRoot`" $Arguments 2>&1"
+    $safe = $RepoRoot.Replace('\', '/')
+    $result = & cmd /d /c "git -c `"safe.directory=$safe`" -C `"$RepoRoot`" $Arguments 2>&1"
     return @{ exitCode = $LASTEXITCODE; output = (($result | Out-String).Trim()) }
+}
+
+# Git older than 2.38 ignores the per-command exception above. Only then add the exception git
+# asks for to the user's global git settings; $true if it was added.
+function Add-SafeDirectory {
+    param([string]$RepoRoot, [string]$Output)
+    if ($Output -notmatch 'safe\.directory') { return $false }
+    $path = $RepoRoot.Replace('\', '/')
+    & cmd /d /c "git config --global --add safe.directory `"$path`" 2>&1" | Out-Null
+    return ($LASTEXITCODE -eq 0)
 }
 
 function Update-GitClone {
     param([string]$RepoRoot)
     $b = Invoke-Git -RepoRoot $RepoRoot -Arguments 'rev-parse --short HEAD'
+    if ($b.exitCode -ne 0 -and (Add-SafeDirectory -RepoRoot $RepoRoot -Output $b.output)) {
+        $b = Invoke-Git -RepoRoot $RepoRoot -Arguments 'rev-parse --short HEAD'
+    }
     if ($b.exitCode -ne 0) { throw $b.output }
     $pull = Invoke-Git -RepoRoot $RepoRoot -Arguments 'pull --ff-only'
     if ($pull.exitCode -ne 0) {

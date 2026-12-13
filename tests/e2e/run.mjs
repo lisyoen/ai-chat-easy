@@ -54,6 +54,8 @@ await popup.goto(`chrome-extension://${id}/popup/popup.html`);
 await popup.waitForTimeout(300);
 const toggles = await popup.locator("#tools input[type=checkbox]").count();
 check("popup renders 3 tool toggles", toggles === 3, String(toggles));
+const ver = await popup.locator("a#version").evaluate((a) => [a.textContent, a.href, a.target]);
+check("version opens its release page in a new tab", /^v\d+\.\d+\.\d+$/.test(ver[0]) && ver[1] === "https://github.com/lisyoen/ai-chat-easy/releases/tag/" + ver[0] && ver[2] === "_blank", JSON.stringify(ver));
 await popup.locator("#tools input[type=checkbox]").first().evaluate((el) => { el.click(); });
 await popup.waitForTimeout(300);
 await page.bringToFront();

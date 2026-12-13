@@ -31,13 +31,31 @@ def send(msg):
     sys.stdout.buffer.flush()
 
 
+# Git refuses to work in a folder owned by another account ("dubious ownership"), which is common
+# on company PCs. The user registered this helper for this very folder, so every git command here
+# trusts it for that one command; the user's own git settings stay untouched.
+SAFE = "safe.directory=" + ROOT.replace("\\", "/")
+
+
 def git(*args):
-    p = subprocess.run(["git", "-C", ROOT, *args], capture_output=True, text=True)
+    p = subprocess.run(["git", "-c", SAFE, "-C", ROOT, *args], capture_output=True, text=True)
     return p.returncode, (p.stdout + p.stderr).strip()
+
+
+def trust_folder(output):
+    """Git older than 2.38 ignores the per-command exception above. Only then add the exception
+    git asks for to the user's global git settings; True if it was added."""
+    if "safe.directory" not in output:
+        return False
+    p = subprocess.run(["git", "config", "--global", "--add", "safe.directory", ROOT.replace("\\", "/")],
+                       capture_output=True, text=True)
+    return p.returncode == 0
 
 
 def update_git():
     code, before = git("rev-parse", "--short", "HEAD")
+    if code and trust_folder(before):
+        code, before = git("rev-parse", "--short", "HEAD")
     if code:
         return {"ok": False, "upToDate": False, "mode": "git", "message": before}
     code, out = git("pull", "--ff-only")
