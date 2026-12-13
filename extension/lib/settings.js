@@ -18,8 +18,6 @@
     return {
       tools: Object.fromEntries(TOOL_IDS.map((id) => [id, true])),
       sites: Object.fromEntries(SITE_IDS.map((id) => [id, true])),
-      // Chatbots that also receive every message sent from another chatbot (off by default).
-      broadcast: Object.fromEntries(SITE_IDS.map((id) => [id, false])),
       snippets: defaultSnippets(msg),
     };
   }
@@ -31,7 +29,6 @@
     return {
       tools: Object.fromEntries(TOOL_IDS.map((id) => [id, (s.tools || {})[id] !== undefined ? s.tools[id] : d.tools[id]])),
       sites: Object.assign({}, d.sites, s.sites || {}),
-      broadcast: Object.assign({}, d.broadcast, s.broadcast || {}),
       snippets: Array.isArray(s.snippets) ? s.snippets : d.snippets,
     };
   }
@@ -44,7 +41,7 @@
   }
 
   async function load() {
-    const stored = await chrome.storage.sync.get(["tools", "sites", "broadcast", "snippets"]);
+    const stored = await chrome.storage.sync.get(["tools", "sites", "snippets"]);
     return merge(stored, i18n);
   }
 

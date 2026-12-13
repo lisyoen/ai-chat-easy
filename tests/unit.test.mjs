@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 const require = createRequire(import.meta.url);
 const { decideAction, matchShortcut, filterItems } = require("../extension/content/keys.js");
-const { siteForHost, handoffUrl, readHandoff, readHandoffSend, urlPatterns, SITES } = require("../extension/content/sites.js");
+const { siteForHost } = require("../extension/content/sites.js");
 const { compareVersions } = require("../extension/lib/version.js");
 const S = require("../extension/lib/settings.js");
 
@@ -44,15 +44,6 @@ test("host mapping", () => {
   assert.equal(siteForHost("example.com"), null);
 });
 
-test("prompt handoff round trip", () => {
-  const text = "줄 1\n line 2 & #hash = ok?";
-  for (const s of SITES) {
-    const url = new URL(handoffUrl(s, text));
-    assert.equal(readHandoff(url.hash), text);
-  }
-  assert.equal(readHandoff("#other=1"), null);
-});
-
 test("update available only when published version is newer than the running one", () => {
   const { isNewer } = require("../extension/lib/version.js");
   assert.equal(isNewer("0.3.1", "0.3.1"), false);
@@ -90,18 +81,9 @@ test("manifest version matches publish/latest.json not ahead", () => {
   assert.ok(compareVersions(l.version, m.version) <= 0, "latest.json must never announce a version newer than the code");
 });
 
-test("broadcast handoff carries the auto-send flag", () => {
-  const s = SITES.find((x) => x.id === "chatgpt");
-  const u = new URL(handoffUrl(s, "a&b=c 한글", true));
-  assert.equal(readHandoff(u.hash), "a&b=c 한글");
-  assert.equal(readHandoffSend(u.hash), true);
-  assert.equal(readHandoffSend(new URL(handoffUrl(s, "x")).hash), false);
-  assert.deepEqual(urlPatterns(s), ["https://chatgpt.com/*", "https://chat.openai.com/*"]);
-});
-
-test("broadcast targets default off; retired askOthers tool dropped", () => {
+test("retired askOthers tool and send-to-all setting are dropped", () => {
   const m = S.merge({ tools: { askOthers: true, palette: false }, broadcast: { gemini: true } });
-  assert.deepEqual(m.broadcast, { claude: false, chatgpt: false, gemini: true });
+  assert.equal("broadcast" in m, false);
   assert.equal("askOthers" in m.tools, false);
   assert.equal(m.tools.palette, false);
   assert.equal(m.tools.enterNewline, true);

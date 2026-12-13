@@ -11,7 +11,7 @@
   let alive = true;
   window.dispatchEvent(new CustomEvent("aice:takeover"));
   window.addEventListener("aice:takeover", () => { alive = false; }, { once: true });
-  // chrome.* APIs (settings, broadcast) work only while the extension context is valid.
+  // chrome.* APIs (settings) work only while the extension context is valid.
   const runtimeOk = () => {
     try { return !!chrome.runtime && !!chrome.runtime.id; } catch (_e) { return false; }
   };
@@ -61,39 +61,6 @@
     return items;
   }
 
-  // Broadcast: a message sent here also goes to the chatbots checked in the popup.
-  let lastBroadcast = { text: "", at: 0 };
-  function broadcastTargets() {
-    if (cfg.sites[site.id] === false) return [];
-    return A.SITES.filter((s) => s.id !== site.id && cfg.broadcast && cfg.broadcast[s.id]).map((s) => s.id);
-  }
-  function broadcast(editor) {
-    if (!contextValid()) return;
-    const targets = broadcastTargets();
-    if (!targets.length) return;
-    const ed = editor || currentEditor();
-    const text = ed ? A.editor.getText(ed) : "";
-    if (!text) return;
-    // One send can be seen twice (key + button click); send it once.
-    if (text === lastBroadcast.text && Date.now() - lastBroadcast.at < 3000) return;
-    lastBroadcast = { text, at: Date.now() };
-    try {
-      chrome.runtime.sendMessage({ type: "aice:broadcast", targets, text }).then((r) => {
-        if (!r || !r.results) return;
-        const ok = r.results.filter((x) => x.ok).map((x) => x.name);
-        const bad = r.results.filter((x) => !x.ok).map((x) => x.name);
-        if (ok.length) A.palette.toast(t("broadcastSent", [ok.join(", ")]));
-        if (bad.length) A.palette.toast(t("broadcastFailed", [bad.join(", ")]));
-      }).catch(() => {});
-    } catch (_e) { /* extension reloaded */ }
-  }
-
-  // Native sends: a real click on the site's send button (our own clicks are untrusted and skipped).
-  document.addEventListener("click", (e) => {
-    if (!alive || !e.isTrusted || !(e.target instanceof Element)) return;
-    if (e.target.closest(site.sendButtons.join(","))) broadcast();
-  }, true);
-
   function openPalette() {
     lastEditor = currentEditor();
     A.palette.open(paletteItems(),
@@ -115,42 +82,20 @@
     }
 
     const editor = A.editor.findComposer(site, e.target);
-    if (!enabled("enterNewline")) {
-      // The site's own Enter sends; broadcast the text before it clears the input.
-      if (editor && A.decideAction(e, true) === "newline") broadcast(editor);
-      return;
-    }
+    if (!enabled("enterNewline")) return;
     const action = A.decideAction(e, !!editor);
     if (action === "pass") return;
     e.preventDefault();
     e.stopImmediatePropagation();
     if (action === "newline") A.editor.insertNewline(editor);
-    else { broadcast(editor); A.editor.send(site, editor); }
+    else A.editor.send(site, editor);
   }, true);
 
-  // Delivery from a broadcast started in another chatbot tab.
+  // The background checks that every chatbot tab has a live copy of this script.
   try {
     chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-      if (!contextValid() || !msg) return false;
-      // The background checks that every chatbot tab has a live copy of this script.
-      if (msg.type === "aice:ping") { sendResponse({ ok: true }); return false; }
-      if (msg.type !== "aice:deliver") return false;
-      A.editor.fillAndSend(site, msg.text).then(sendResponse);
-      return true;
+      if (contextValid() && msg && msg.type === "aice:ping") sendResponse({ ok: true });
+      return false;
     });
   } catch (_e) { /* ignore */ }
-
-  // Prompt handed over in a new tab (#aice-prompt=...[&aice-send=1]): fill it in, and send if asked.
-  const handoff = A.readHandoff(location.hash);
-  if (handoff) {
-    const autoSend = A.readHandoffSend(location.hash);
-    history.replaceState(null, "", location.pathname + location.search);
-    A.editor.waitFor(() => A.editor.anyComposer(site), 20000).then((ed) => {
-      if (!ed) return;
-      setTimeout(() => {
-        if (autoSend) A.editor.fillAndSend(site, handoff);
-        else A.editor.insertText(ed, handoff);
-      }, 500);
-    });
-  }
 })();

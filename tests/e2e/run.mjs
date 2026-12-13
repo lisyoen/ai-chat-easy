@@ -13,8 +13,6 @@ const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(
   args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
 });
 await ctx.route("https://claude.ai/**", (r) => r.fulfill({ contentType: "text/html", body: fixture }));
-const fixtureGpt = readFileSync("tests/e2e/fixture-chatgpt.html", "utf8");
-await ctx.route(/^https:\/\/chatgpt\.com\//, (r) => r.fulfill({ contentType: "text/html", body: fixtureGpt }));
 await ctx.route("https://raw.githubusercontent.com/**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ version: "9.9.9" }) }));
 
 let sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent("serviceworker");
@@ -41,12 +39,15 @@ check("Shift+Enter left to the site", ev.at(-1) === "newline");
 await page.keyboard.press("Alt+Slash");
 const paletteOpen = await page.locator("aice-palette").count();
 check("Alt+/ opens palette", paletteOpen === 1);
-await page.keyboard.type("Summar");
+// Default snippets follow the browser language, so search for whatever the first one is called.
+const snip = await sw.evaluate(async () => (await chrome.storage.sync.get("snippets")).snippets[0]);
+await page.keyboard.type(snip.title);
+await page.waitForTimeout(300);
 await page.keyboard.press("Enter");
 await page.waitForTimeout(300);
 ev = await page.evaluate(() => window.events.slice());
 const text = await page.locator('[data-testid="chat-input"]').innerText();
-check("snippet inserted via paste", ev.at(-1) === "paste" && /5/.test(text), JSON.stringify(text.slice(0, 60)));
+check("snippet inserted via paste", ev.at(-1) === "paste" && text.includes(snip.text.trim().slice(0, 8)), JSON.stringify(text.slice(0, 60)));
 
 const popup = await ctx.newPage();
 await popup.goto(`chrome-extension://${id}/popup/popup.html`);
@@ -61,40 +62,23 @@ await page.keyboard.press("Enter");
 ev = await page.evaluate(() => window.events.slice());
 check("disabling the tool restores site Enter", ev.at(-1) === "enter-send", ev.at(-1));
 
-// Broadcast: check ChatGPT in the popup, send from Claude with Ctrl+Enter.
+// Enter newline back on for the checks below.
 await popup.bringToFront();
-await popup.locator("#tools input[type=checkbox]").first().evaluate((el) => { el.click(); }); // Enter newline back on
-await popup.locator("#broadcast input[type=checkbox]").nth(1).evaluate((el) => { el.click(); });
-await popup.waitForTimeout(1000);
-await page.bringToFront();
-await page.evaluate(() => { document.querySelector('[data-testid="chat-input"]').textContent = ""; });
-await page.click('[data-testid="chat-input"]');
-await page.keyboard.type("broadcast one");
-// Tabs opened by the extension bypass Playwright routing, so check the URL it opens with.
-await sw.evaluate(() => { globalThis.__created = []; chrome.tabs.onCreated.addListener((t) => globalThis.__created.push(t.pendingUrl || t.url)); });
-const newTab = ctx.waitForEvent("page", { timeout: 10000 });
-await page.keyboard.press("Control+Enter");
-(await newTab).close();
-const created = await sw.evaluate(() => globalThis.__created);
-check("broadcast with no ChatGPT tab opens a new chat that auto-sends", created.length === 1 && created[0] === "https://chatgpt.com/#aice-prompt=broadcast%20one&aice-send=1", JSON.stringify(created));
+await popup.locator("#tools input[type=checkbox]").first().evaluate((el) => { el.click(); });
+await popup.waitForTimeout(500);
+check("popup has no send-to-all section", (await popup.locator("#broadcast").count()) === 0);
 
-const gpt = await ctx.newPage();
-await gpt.goto("https://chatgpt.com/#aice-prompt=" + encodeURIComponent("첫 질문\n둘째 줄") + "&aice-send=1");
-await gpt.waitForFunction(() => window.sent && window.sent.length > 0, null, { timeout: 15000 }).catch(() => {});
-let sent = await gpt.evaluate(() => window.sent || []);
-check("handoff with aice-send fills and sends", sent.length === 1 && sent[0] === "첫 질문\n둘째 줄", JSON.stringify(sent));
-
+// The retired send-to-all tool: a setting left over from an older version must do nothing.
+await sw.evaluate(() => chrome.storage.sync.set({ broadcast: { chatgpt: true, gemini: true } }));
 await page.bringToFront();
-await page.evaluate(() => { document.querySelector('[data-testid="chat-input"]').textContent = ""; }); // fixture does not clear on send
+await page.evaluate(() => { document.querySelector('[data-testid="chat-input"]').textContent = ""; window.events.length = 0; });
 await page.click('[data-testid="chat-input"]');
-await page.keyboard.type("broadcast two");
+await page.keyboard.type("only here");
+const pagesBefore = ctx.pages().length;
 await page.keyboard.press("Control+Enter");
-await gpt.waitForFunction(() => window.sent.length > 1, null, { timeout: 15000 }).catch(() => {});
-sent = await gpt.evaluate(() => window.sent);
-const pages = ctx.pages().filter((p) => p.url().startsWith("https://chatgpt.com")).length;
-check("broadcast sends into the open ChatGPT tab", sent.at(-1) === "broadcast two" && pages === 1, JSON.stringify({ sent, pages }));
-const claudeEv = await page.evaluate(() => window.events.slice());
-check("source send still happens once", claudeEv.filter((e) => e === "button-send").length === 3, JSON.stringify(claudeEv));
+await page.waitForTimeout(1500);
+ev = await page.evaluate(() => window.events.slice());
+check("a send stays in its own chatbot: one send, no other tab", ev.filter((e) => e === "button-send").length === 1 && ctx.pages().length === pagesBefore, JSON.stringify({ ev, pages: ctx.pages().length, pagesBefore }));
 
 const upd = await sw.evaluate(async () => { await new Promise((r) => setTimeout(r, 500)); return [await chrome.action.getBadgeText({}), await chrome.action.getPopup({}), (await chrome.storage.local.get("latestVersion")).latestVersion]; });
 check("update badge shown and icon click switches to update", upd[0] === "NEW" && upd[1] === "" && upd[2] === "9.9.9", JSON.stringify(upd));
