@@ -22,10 +22,16 @@
       id: "gemini",
       name: "Gemini",
       hosts: ["gemini.google.com"],
-      composer: 'rich-textarea .ql-editor[contenteditable="true"]',
-      // The send button is a <gem-icon-button> now (formerly <button>). Never match the ".stop" button,
-      // which shares the class and would cancel a running answer.
-      sendButtons: ["gem-icon-button.send-button.submit", "button.send-button.submit", "button.send-button:not(.stop)"],
+      // Gemini serves two input UIs at the same time (gradual rollout): the Quill editor inside
+      // <rich-textarea>, and a Lexical editor (data-test-id="prompt-input") inside a <form>.
+      // The last selector is a safety net for the next redesign: an unrecognised input would
+      // silently turn Enter back into "send".
+      composer: 'rich-textarea .ql-editor[contenteditable="true"], [data-test-id="prompt-input"][contenteditable="true"], '
+        + '[data-lexical-editor="true"][role="textbox"], [contenteditable="true"][role="textbox"]',
+      // Quill UI: a <gem-icon-button> (formerly <button>). Lexical UI: button[data-test-id="send-button"].
+      // Never match a stop button, which would cancel a running answer.
+      sendButtons: ["gem-icon-button.send-button.submit", "button.send-button.submit", "button.send-button:not(.stop)",
+        'button[data-test-id="send-button"]'],
     },
   ];
 

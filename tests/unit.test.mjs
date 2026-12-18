@@ -99,3 +99,12 @@ test("retired askOthers tool and send-to-all setting are dropped", () => {
   assert.equal(m.tools.palette, false);
   assert.equal(m.tools.enterNewline, true);
 });
+
+test("Gemini adapter covers both input UIs (Quill and Lexical) and never a stop button", () => {
+  const g = siteForHost("gemini.google.com");
+  assert.ok(g.composer.includes("rich-textarea .ql-editor"));
+  assert.ok(g.composer.includes('[data-test-id="prompt-input"]'));
+  assert.ok(g.sendButtons.includes("gem-icon-button.send-button.submit"));
+  assert.ok(g.sendButtons.includes('button[data-test-id="send-button"]'));
+  assert.ok(!g.sendButtons.some((s) => /stop-button/.test(s)));
+});

@@ -1,0 +1,20 @@
+<!doctype html><html><body>
+<!-- Stand-in for Gemini's Lexical input UI (no <rich-textarea>, no Quill): Enter submits the form. -->
+<form>
+  <div contenteditable="true" role="textbox" data-test-id="prompt-input" data-lexical-editor="true" style="min-height:40px;border:1px solid #999"></div>
+  <button type="button" data-test-id="stop-button">stop</button>
+  <button type="submit" data-test-id="send-button">send</button>
+</form>
+<script>
+  window.events = [];
+  const ed = document.querySelector('[data-test-id="prompt-input"]');
+  ed.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (e.shiftKey) { ed.appendChild(document.createElement('br')); window.events.push('newline'); }
+    else window.events.push('enter-send');
+  });
+  document.querySelector('form').addEventListener('submit', (e) => e.preventDefault());
+  document.querySelector('[data-test-id="send-button"]').addEventListener('click', () => window.events.push('button-send'));
+  document.querySelector('[data-test-id="stop-button"]').addEventListener('click', () => window.events.push('button-stop'));
+</script></body></html>

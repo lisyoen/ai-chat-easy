@@ -7,6 +7,7 @@ Source: saved "new chat" pages of each site (Chrome "Webpage, Complete"), 2026-1
 | claude.ai | `div[contenteditable][role=textbox][data-testid="chat-input"]` | Tiptap (ProseMirror) | `button[data-testid="chat-input-send"]` |
 | chatgpt.com | `#prompt-textarea` or `div.ProseMirror[contenteditable][role=textbox]` | ProseMirror | `#composer-submit-button`, `button[data-testid="send-button"]` (only rendered when text exists) |
 | gemini.google.com | `rich-textarea .ql-editor[contenteditable]` | Quill | `gem-icon-button.send-button.submit` (was `button.send-button`; only rendered when text exists, `.stop` while answering) |
+| gemini.google.com (Lexical UI, seen 2026-12-18; served to part of the users, the Quill UI to the rest) | `div[contenteditable][role=textbox][data-test-id="prompt-input"][data-lexical-editor]` inside a `<form>` | Lexical | `button[data-test-id="send-button"]` (`type=submit`; `button[data-test-id="stop-button"]` while answering) |
 
 ## How the tools talk to the editors
 

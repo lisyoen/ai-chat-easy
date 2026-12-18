@@ -129,6 +129,20 @@ await popup3.waitForFunction(() => /9\.9\.10/.test(document.getElementById("upda
 row = await popup3.evaluate(() => [document.getElementById("updateText").textContent, document.getElementById("updateBtn").textContent]);
 check("check finds a release the cached latest.json does not show yet", /9\.9\.10/.test(row[0]) && (row[1] === "지금 업데이트" || row[1] === "Update now"), JSON.stringify(row));
 
+// Gemini's Lexical input UI (served to part of the users instead of Quill): same keys, its own send button.
+await ctx.route("https://gemini.google.com/**", (r) => r.fulfill({ contentType: "text/html", body: readFileSync("tests/e2e/fixture-gemini-lexical.html", "utf8") }));
+const gem = await ctx.newPage();
+await gem.goto("https://gemini.google.com/app");
+await gem.click('[data-test-id="prompt-input"]');
+await gem.keyboard.type("hello");
+await gem.keyboard.press("Enter");
+ev = await gem.evaluate(() => window.events.slice());
+check("Gemini Lexical input: Enter inserts newline, never sends", ev.length === 1 && ev[0] === "newline", JSON.stringify(ev));
+await gem.keyboard.press("Control+Enter");
+ev = await gem.evaluate(() => window.events.slice());
+check("Gemini Lexical input: Ctrl+Enter clicks send, not stop", ev.at(-1) === "button-send" && !ev.includes("button-stop"), JSON.stringify(ev));
+await gem.close();
+
 await ctx.close();
 const failed = results.filter((r) => !r).length;
 console.log(`${results.length - failed}/${results.length} passed`);
