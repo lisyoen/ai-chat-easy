@@ -131,8 +131,10 @@ check("check finds a release the cached latest.json does not show yet", /9\.9\.1
 
 // Gemini's Lexical input UI (served to part of the users instead of Quill): same keys, its own send button.
 await ctx.route("https://gemini.google.com/**", (r) => r.fulfill({ contentType: "text/html", body: readFileSync("tests/e2e/fixture-gemini-lexical.html", "utf8") }));
+await sw.evaluate(() => chrome.storage.sync.set({ tools: { enterNewline: true, palette: true, focusInput: true } })); // switched off above
 const gem = await ctx.newPage();
 await gem.goto("https://gemini.google.com/app");
+await gem.waitForTimeout(500);
 await gem.click('[data-test-id="prompt-input"]');
 await gem.keyboard.type("hello");
 await gem.keyboard.press("Enter");
